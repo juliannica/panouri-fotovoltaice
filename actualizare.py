@@ -7,15 +7,19 @@ import datetime as dt
 import json
 import os
 import pathlib
+import urllib.parse
 import urllib.request
 
 AICI = pathlib.Path(__file__).parent
 DATE = AICI / "date.json"
+SISTEM = AICI / "sistem.json"
 LOGIN = "https://www.cloudinverter.net/dist/#/login/index"
 SOARE = (
     "https://api.open-meteo.com/v1/forecast?latitude=45.95&longitude=27.1"
     "&daily=sunshine_duration&timezone=Europe%2FBucharest&start_date={}&end_date={}"
 )
+
+PVGIS = "https://re.jrc.ec.europa.eu/api/v5_3/PVcalc?"
 
 
 def citeste(de_la):
@@ -97,12 +101,42 @@ def adauga_soare(date, de_la):
             date["zile"][zi]["ore_soare"] = round(secunde / 3600, 1)
 
 
+def adauga_pvgis(date, vechi):
+    """Productia normala pe luni. Se cere din nou doar cand se schimba sistem.json."""
+    sistem = json.loads(SISTEM.read_text())
+    if vechi.get("pvgis", {}).get("sistem") == sistem:
+        date["pvgis"] = vechi["pvgis"]
+        return
+    # inclinare null = unghiul optim ales de PVGIS; orientare: 0 sud, -90 est, 90 vest, null = sud
+    cerere = {"lat": 45.95, "lon": 27.1, "peakpower": sistem["kwp"], "loss": sistem["pierderi"],
+              "aspect": sistem["orientare"] or 0, "outputformat": "json"}
+    if sistem["inclinare"] is None:
+        cerere["optimalinclination"] = 1
+    else:
+        cerere["angle"] = sistem["inclinare"]
+    try:
+        with urllib.request.urlopen(PVGIS + urllib.parse.urlencode(cerere), timeout=60) as r:
+            raspuns = json.load(r)
+        date["pvgis"] = {
+            "sistem": sistem,
+            "inclinare": raspuns["inputs"]["mounting_system"]["fixed"]["slope"]["value"],
+            "ani": [raspuns["inputs"]["meteo_data"]["year_min"], raspuns["inputs"]["meteo_data"]["year_max"]],
+            "luni": {str(m["month"]): {"pe_zi": m["E_d"], "pe_luna": m["E_m"]} for m in raspuns["outputs"]["monthly"]["fixed"]},
+        }
+        print("PVGIS:", date["pvgis"])
+    except Exception as e:
+        print("PVGIS nu a raspuns, incerc data viitoare:", e)
+        if "pvgis" in vechi:
+            date["pvgis"] = vechi["pvgis"]
+
+
 def main():
     vechi = json.loads(DATE.read_text())
     # Recitim si ultimele doua zile pastrate, pentru ca ultima era incompleta.
     de_la = (dt.date.fromisoformat(max(vechi["zile"])) - dt.timedelta(days=1)).isoformat()
     date = imbina(vechi, citeste(de_la))
     adauga_soare(date, de_la)
+    adauga_pvgis(date, vechi)
     DATE.write_text(json.dumps(date, ensure_ascii=False, indent=1) + "\n")
     print("Actualizat pana la", date["citit_la"])
 
