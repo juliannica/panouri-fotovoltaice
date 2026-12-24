@@ -2,9 +2,9 @@ name: Actualizare zilnica
 on:
   schedule:
     # A doua rulare e rezerva: GitHub poate intarzia sau sari rulari la ora fixa.
-    - cron: "0 10 * * *"
+    - cron: "0 6 * * *"
       timezone: "Europe/Bucharest"
-    - cron: "35 10 * * *"
+    - cron: "35 6 * * *"
       timezone: "Europe/Bucharest"
   workflow_dispatch:
 permissions:
