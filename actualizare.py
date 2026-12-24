@@ -82,6 +82,10 @@ def imbina(vechi, nou):
 
 def adauga_soare(date, de_la):
     ultima = max(date["zile"])
+    # Open-Meteo pastreaza cam trei luni, deci completam si zilele mai vechi ratate.
+    limita = (dt.date.fromisoformat(ultima) - dt.timedelta(days=85)).isoformat()
+    lipsa = [zi for zi, v in date["zile"].items() if zi >= limita and v.get("ore_soare") is None]
+    de_la = min([de_la, *lipsa])
     try:
         with urllib.request.urlopen(SOARE.format(de_la, ultima), timeout=30) as r:
             zilnic = json.load(r)["daily"]
