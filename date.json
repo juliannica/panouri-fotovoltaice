@@ -1,5 +1,5 @@
 {
- "citit_la": "2026-12-24 14:18",
+ "citit_la": "2026-12-24 15:42",
  "soc": 14,
  "capacitate_ah": 280,
  "luni": {
@@ -252,19 +252,21 @@
    "soc_min": 15,
    "soc_max": 32,
    "soc_final": 15,
-   "ultima_citire": "23:56"
+   "ultima_citire": "23:56",
+   "ore_soare": 1.7
   },
   "2026-12-24": {
    "productie": 1,
-   "consum": 4,
+   "consum": 5,
    "export": 0,
-   "din_retea": 3,
+   "din_retea": 4,
    "incarcat": 0,
    "descarcat": 0,
    "soc_min": 13,
    "soc_max": 14,
    "soc_final": 14,
-   "ultima_citire": "14:16"
+   "ultima_citire": "15:41",
+   "ore_soare": 0.0
   }
  }
 }
