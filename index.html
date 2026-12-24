@@ -19,8 +19,10 @@ select{font:inherit;padding:9px 12px;min-height:44px;border:1px solid var(--lini
 #cifre{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .card{background:var(--panou);border:1px solid var(--linie);border-radius:12px;padding:16px}
 #cifre b{display:block;font-size:28px;line-height:1.3;font-weight:600;white-space:nowrap}
-.legenda{display:flex;gap:16px;font-size:14px;margin-top:8px}
+.legenda{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 20px;font-size:14px;margin-top:8px}
 .legenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.totaluri b{font-size:20px;font-weight:600;margin-left:4px;white-space:nowrap}
+.totaluri em{font-style:normal;color:var(--sters)}
 .grafic{position:relative;margin-top:10px}
 svg{display:block;width:100%}
 svg text{fill:var(--sters);font-size:13px}
@@ -42,13 +44,14 @@ a{color:inherit}
   </header>
   <section id="cifre" aria-label="Totalul lunii"></section>
   <section class="card"><h2>Producție și consum pe zile</h2><p class="sters">kWh pe zi, într-o singură coloană: producția este în față, consumul în spate. Ambele pornesc de la zero și nu se adună.</p>
-    <div class="legenda"><span><i style="background:var(--prod)"></i>Producție</span><span><i style="background:var(--cons)"></i>Consum</span></div><div class="grafic" id="g-energie"></div></section>
-  <section class="card"><h2>Ore de soare și producție pe zile</h2><p class="sters" id="nota-soare">Ore cu soare direct la Movilița, Vrancea, estimate din modele meteo, și energia produsă în aceeași zi</p>
-    <div class="legenda"><span><i style="background:var(--soare)"></i>Ore de soare (h)</span><span><i style="background:var(--prod)"></i>Producție (kWh)</span></div><div class="grafic" id="g-soare"></div></section>
+    <div class="legenda totaluri"><em class="eticheta-total"></em><span><i style="background:var(--prod)"></i>Producție <b id="tot-prod"></b></span><span><i style="background:var(--cons)"></i>Consum <b id="tot-cons"></b></span></div><div class="grafic" id="g-energie"></div></section>
+  <section class="card"><h2>Ore de soare și producție pe zile</h2><p class="sters" id="nota-soare">Ore cu soare direct la Movilița, Vrancea, estimate din modele meteo, cu producția zilei în față, în aceeași coloană</p>
+    <div class="legenda totaluri"><em class="eticheta-total"></em><span><i style="background:var(--soare)"></i>Ore de soare <b id="tot-soare"></b></span><span><i style="background:var(--prod)"></i>Producție <b id="tot-prod2"></b></span></div><div class="grafic" id="g-soare"></div></section>
   <section class="card" id="pvgis" hidden><h2>Producția față de normal</h2><p id="pvgis-text"></p>
     <div class="legenda"><span><i style="background:var(--prod)"></i>Producție reală</span><span><i style="background:var(--normal)"></i>Normal pentru o lună întreagă (PVGIS)</span></div><div class="grafic" id="g-pvgis"></div>
     <p class="sters" id="pvgis-nota" style="margin-top:8px"></p></section>
-  <section class="card"><h2>Nivelul bateriei pe zile</h2><p class="sters">Bara arată minimul și maximul zilei, iar punctul nivelul de la ultima citire, în %</p><div class="grafic" id="g-baterie"></div></section>
+  <section class="card"><h2>Nivelul bateriei pe zile</h2><p class="sters">Bara arată minimul și maximul zilei, iar punctul nivelul de la ultima citire, în %</p>
+    <div class="legenda totaluri"><em class="eticheta-total"></em><span>Încărcat <b id="tot-inc"></b></span><span>Descărcat <b id="tot-desc"></b></span></div><div class="grafic" id="g-baterie"></div></section>
   <section class="card"><h2>Toate valorile pe zile</h2><p class="sters" id="nota-baterie"></p>
     <div class="derulare"><table><thead id="cap"></thead><tbody id="randuri"></tbody><tfoot id="total"></tfoot></table></div>
     <p class="sters" id="nota-total" style="margin-top:12px"></p></section>
@@ -111,11 +114,14 @@ function arata() {
     ['Baterie acum', nr(D.soc) + '%', `circa ${nr(kwh(D.soc), 1)} kWh, estimat`],
   ].map(([t, v, s]) => { const c = el('div', t); c.className = 'card'; el('b', v, c); el('span', s, c).className = 'sters'; return c; }));
 
+  for (const e of document.querySelectorAll('.eticheta-total')) e.textContent = curenta ? `Total luna până acum (${R[0].zi === +z ? '' : R[0].zi + '–'}${+z} ${nume}):` : `Total ${nume}:`;
+  for (const [id, v] of [['tot-prod', nr(T.productie) + ' kWh'], ['tot-prod2', nr(T.productie) + ' kWh'], ['tot-cons', nr(T.consum) + ' kWh'], ['tot-soare', soare == null ? '—' : nr(soare, 1) + ' h'], ['tot-inc', nr(T.incarcat) + ' kWh'], ['tot-desc', nr(T.descarcat) + ' kWh']]) $(id).textContent = v;
+
   grafic('g-energie', R, {max: Math.max(1, ...R.flatMap((r) => [r.productie, r.consum])), titlu: 'Producția și consumul în kWh, pe zile',
     deseneaza: (s, r, c, w, y) => { bara(s, c - w / 2, w, y(0), y(r.consum), 'var(--cons)'); bara(s, c - w / 4, w / 2, y(0), y(r.productie), 'var(--prod)'); },
     info: (r) => `${r.zi} ${nume}\nProducție: ${r.productie} kWh\nConsum: ${r.consum} kWh\nExport: ${r.export} kWh\nDin rețea: ${r.din_retea} kWh\nSoare: ${nr(r.ore_soare, 1)} h`});
   if (cuSoare.length) grafic('g-soare', R, {max: Math.max(1, ...R.flatMap((r) => [r.ore_soare ?? 0, r.productie])), titlu: 'Orele de soare și producția în kWh, pe zile',
-    deseneaza: (s, r, c, w, y) => { if (r.ore_soare != null) bara(s, c - w / 2, w / 2 - 1, y(0), y(r.ore_soare), 'var(--soare)'); bara(s, c + 1, w / 2 - 1, y(0), y(r.productie), 'var(--prod)'); },
+    deseneaza: (s, r, c, w, y) => { if (r.ore_soare != null) bara(s, c - w / 2, w, y(0), y(r.ore_soare), 'var(--soare)'); bara(s, c - w / 4, w / 2, y(0), y(r.productie), 'var(--prod)'); },
     info: (r) => `${r.zi} ${nume}\nSoare: ${nr(r.ore_soare, 1)} h\nProducție: ${r.productie} kWh`});
   else $('g-soare').textContent = 'Orele de soare nu sunt disponibile acum. Pagina le cere din nou la următoarea deschidere.';
   grafic('g-baterie', R, {max: 100, unitate: '%', titlu: 'Nivelul minim, maxim și final al bateriei, pe zile',
