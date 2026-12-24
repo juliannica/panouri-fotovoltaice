@@ -116,7 +116,11 @@ def adauga_pvgis(date, vechi):
         cerere["angle"] = sistem["inclinare"]
     try:
         with urllib.request.urlopen(PVGIS + urllib.parse.urlencode(cerere), timeout=60) as r:
-            raspuns = json.load(r)
+            text, stare, tip = r.read().decode("utf-8", "replace"), r.status, r.headers.get("Content-Type")
+        try:
+            raspuns = json.loads(text)
+        except ValueError:
+            raise ValueError(f"raspuns care nu e JSON ({stare}, {tip}): {text[:200]!r}") from None
         date["pvgis"] = {
             "sistem": sistem,
             "inclinare": raspuns["inputs"]["mounting_system"]["fixed"]["slope"]["value"],

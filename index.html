@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Panouri fotovoltaice</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--panou:light-dark(#fff,#1d1f22);--text:light-dark(#16181d,#eceef1);--sters:light-dark(#5a606b,#a5abb5);--linie:light-dark(#dfe2e7,#34383e);--prod:light-dark(#2a78d6,#3987e5);--cons:light-dark(#eb6834,#d95926);--soare:light-dark(#f7c600,#f2c200);--bat:light-dark(#1baf7a,#199e70)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--panou:light-dark(#fff,#1d1f22);--text:light-dark(#16181d,#eceef1);--sters:light-dark(#5a606b,#a5abb5);--linie:light-dark(#dfe2e7,#34383e);--prod:light-dark(#2a78d6,#3987e5);--cons:light-dark(#eb6834,#d95926);--soare:light-dark(#f7c600,#f2c200);--normal:light-dark(#c9cdd4,#4a4f57);--bat:light-dark(#1baf7a,#199e70)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:1160px;margin:auto;padding:24px 16px 48px;display:grid;gap:20px}
@@ -45,11 +45,14 @@ a{color:inherit}
     <div class="legenda"><span><i style="background:var(--prod)"></i>Producție</span><span><i style="background:var(--cons)"></i>Consum</span></div><div class="grafic" id="g-energie"></div></section>
   <section class="card"><h2>Ore de soare și producție pe zile</h2><p class="sters" id="nota-soare">Ore cu soare direct la Movilița, Vrancea, estimate din modele meteo, și energia produsă în aceeași zi</p>
     <div class="legenda"><span><i style="background:var(--soare)"></i>Ore de soare (h)</span><span><i style="background:var(--prod)"></i>Producție (kWh)</span></div><div class="grafic" id="g-soare"></div></section>
+  <section class="card" id="pvgis" hidden><h2>Producția față de normal</h2><p id="pvgis-text"></p>
+    <div class="legenda"><span><i style="background:var(--prod)"></i>Producție reală</span><span><i style="background:var(--normal)"></i>Normal pentru o lună întreagă (PVGIS)</span></div><div class="grafic" id="g-pvgis"></div>
+    <p class="sters" id="pvgis-nota" style="margin-top:8px"></p></section>
   <section class="card"><h2>Nivelul bateriei pe zile</h2><p class="sters">Bara arată minimul și maximul zilei, iar punctul nivelul de la ultima citire, în %</p><div class="grafic" id="g-baterie"></div></section>
   <section class="card"><h2>Toate valorile pe zile</h2><p class="sters" id="nota-baterie"></p>
     <div class="derulare"><table><thead id="cap"></thead><tbody id="randuri"></tbody><tfoot id="total"></tfoot></table></div>
     <p class="sters" id="nota-total" style="margin-top:12px"></p></section>
-  <p class="sters">Energie și baterie: CloudInverter. Ore de soare: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0).</p>
+  <p class="sters">Energie și baterie: CloudInverter. Ore de soare: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Producție normală: <a href="https://re.jrc.ec.europa.eu/pvg_tools/en/">PVGIS</a>, © Uniunea Europeană.</p>
 </main>
 <script type="application/json" id="date-incluse">null</script>
 <script>
@@ -72,7 +75,7 @@ const svgEl = (tip, atribute, tata, text) => {
 function grafic(id, randuri, {max, unitate = '', titlu, deseneaza, info}) {
   const cutie = $(id), W = cutie.clientWidth, H = 240, L = 44, J = 24, S = 10;
   cutie.replaceChildren();
-  const pas = [1, 2, 5, 10, 20, 25, 50].find((p) => max / p <= 5) ?? 100, sus = Math.max(pas, Math.ceil(max / pas) * pas);
+  const pas = [1, 2, 5, 10, 20, 25, 50, 100, 200].find((p) => max / p <= 5) ?? 500, sus = Math.max(pas, Math.ceil(max / pas) * pas);
   const y = (v) => H - J - v / sus * (H - J - S), latime = (W - L) / randuri.length, x = (i) => L + i * latime;
   const svg = svgEl('svg', {height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': titlu}, cutie);
   for (let t = 0; t <= sus; t += pas) {
@@ -119,6 +122,8 @@ function arata() {
     deseneaza: (s, r, c, w, y) => { const g = Math.min(12, w); bara(s, c - g / 2, g, y(r.soc_min) + 1, y(r.soc_max) - 1, 'var(--bat)', 0.45); svgEl('circle', {cx: c, cy: y(r.soc_final), r: 4, fill: 'var(--bat)', stroke: 'var(--panou)', 'stroke-width': 2}, s); },
     info: (r) => `${r.zi} ${nume}, ora ${r.ultima_citire}\nLa final: ${r.soc_final}% (≈ ${nr(r.kwh_final, 1)} kWh)\nMinim: ${r.soc_min}%\nMaxim: ${r.soc_max}%\nÎncărcat: ${r.incarcat} kWh\nDescărcat: ${r.descarcat} kWh`});
 
+  arataPvgis(T, R, nume, curenta);
+
   const C = [['Producție', 'productie'], ['Consum', 'consum'], ['Export', 'export'], ['Ore de soare', 'ore_soare', 1], ['Baterie final %', 'soc_final'], ['Baterie kWh (estimat)', 'kwh_final', 1], ['Din rețea', 'din_retea'], ['Încărcat în baterie', 'incarcat'], ['Descărcat din baterie', 'descarcat'], ['Baterie min %', 'soc_min'], ['Baterie max %', 'soc_max']];
   const rand = (parinte, prim, valori, tip = 'td') => { const tr = el('tr', null, parinte); el(tip, prim, tr); valori.forEach((v) => el(tip, v, tr)); };
   for (const id of ['cap', 'randuri', 'total']) $(id).replaceChildren();
@@ -128,6 +133,26 @@ function arata() {
   $('nota-baterie').textContent = `Energia este în kWh. „Baterie kWh” este o estimare: procentul × ${D.capacitate_ah} Ah × ${nr(VOLTI, 1)} V nominal, adică circa ${nr(kwh(100), 1)} kWh la 100%.`;
   const sp = suma(R, 'productie'), sc = suma(R, 'consum');
   $('nota-total').textContent = sp === T.productie && sc === T.consum ? '' : `Totalul lunii este cel afișat de CloudInverter. Suma zilelor este ${nr(sp)} kWh la producție și ${nr(sc)} kWh la consum, cel mai probabil pentru că aplicația taie zecimalele la valorile zilnice.`;
+}
+
+// Compara doar zilele complete: fara ziua montarii si fara ziua ultimei citiri.
+function arataPvgis(T, R, nume, curenta) {
+  const P = D.pvgis;
+  $('pvgis').hidden = !P;
+  if (!P) return;
+  const azi = D.citit_la.slice(0, 10), an = luna.slice(0, 4), S = P.sistem;
+  const zile = R.filter((r) => { const d = `${luna}-${String(r.zi).padStart(2, '0')}`; return d >= S.prima_zi_completa && d < azi; });
+  const asteptat = P.luni[+luna.slice(5)].pe_zi * zile.length;
+  const real = T.productie - suma(R.filter((r) => !zile.includes(r)), 'productie');
+  $('pvgis-text').textContent = zile.length ? `În ${zile.length === 1 ? 'singura zi completă' : `cele ${zile.length} zile complete`} din ${nume}, panourile au produs ${nr(real)} kWh. Normal ar fi circa ${nr(asteptat)} kWh, deci ${nr(real / asteptat * 100)}% din cât era de așteptat.` : `Încă nu există o zi completă în ${nume}.`;
+  const unghi = S.inclinare == null ? `înclinarea optimă (${nr(P.inclinare)}°)` : `înclinarea de ${nr(S.inclinare)}°`;
+  const spre = S.orientare == null ? 'orientarea spre sud' : `orientarea de ${nr(S.orientare)}° față de sud`;
+  const presupus = S.inclinare == null || S.orientare == null ? ' Înclinarea și orientarea sunt presupuse, nu cele reale.' : '';
+  $('pvgis-nota').textContent = `Calcul PVGIS pentru ${nr(S.kwp, S.kwp % 1 ? 1 : 0)} kWp la Movilița, Vrancea, cu ${unghi}, ${spre} și pierderi de ${nr(S.pierderi)}%. Este media anilor ${P.ani[0]}–${P.ani[1]}, nu vremea din ${an}.${presupus}`;
+  const luni = Object.entries(P.luni).map(([l, v]) => ({zi: LUNI[l - 1].slice(0, 3), nume: LUNI[l - 1], normal: v.pe_luna, real: D.luni[`${an}-${l.padStart(2, '0')}`]?.productie, partial: `${an}-${l.padStart(2, '0')}` === azi.slice(0, 7)}));
+  grafic('g-pvgis', luni, {max: Math.max(...luni.flatMap((l) => [l.normal, l.real ?? 0])), titlu: 'Producția normală și cea reală în kWh, pe luni',
+    deseneaza: (s, l, c, w, y) => { bara(s, c - w / 2, w, y(0), y(l.normal), 'var(--normal)'); if (l.real != null) bara(s, c - w / 4, w / 2, y(0), y(l.real), 'var(--prod)'); },
+    info: (l) => `${l.nume} ${an}\nNormal, luna întreagă: ${nr(l.normal)} kWh\nProdus${l.partial ? ' până acum' : ''}: ${l.real == null ? '—' : nr(l.real) + ' kWh'}`});
 }
 
 // Zilele fara ore de soare se cer direct de la Open-Meteo (pastreaza ultimele ~3 luni).
