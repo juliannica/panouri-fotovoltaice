@@ -1,0 +1,30 @@
+name: Actualizare zilnica
+on:
+  schedule:
+    # A doua rulare e rezerva: GitHub poate intarzia sau sari rulari la ora fixa.
+    - cron: "0 10 * * *"
+      timezone: "Europe/Bucharest"
+    - cron: "35 10 * * *"
+      timezone: "Europe/Bucharest"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: actualizare
+jobs:
+  actualizare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install playwright
+          playwright install --with-deps chromium
+      - env:
+          CLOUDINVERTER_USER: ${{ secrets.CLOUDINVERTER_USER }}
+          CLOUDINVERTER_PASSWORD: ${{ secrets.CLOUDINVERTER_PASSWORD }}
+        run: python actualizare.py
+      - run: |
+          git config user.name "actualizare"
+          git config user.email "actualizare@users.noreply.github.com"
+          git add date.json
+          git diff --cached --quiet || { git commit -m "Date noi"; git push; }

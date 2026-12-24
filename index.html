@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panouri fotovoltaice</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--panou:light-dark(#fff,#1d1f22);--text:light-dark(#16181d,#eceef1);--sters:light-dark(#5a606b,#a5abb5);--linie:light-dark(#dfe2e7,#34383e);--prod:light-dark(#2a78d6,#3987e5);--cons:light-dark(#eb6834,#d95926);--soare:light-dark(#eda100,#c98500);--bat:light-dark(#1baf7a,#199e70)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1160px;margin:auto;padding:24px 16px 48px;display:grid;gap:20px}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:end}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 8px;font-weight:600}
+h2{font-size:18px;margin:0 0 2px;font-weight:600}
+p{margin:0;max-width:75ch}
+.sters{color:var(--sters);font-size:14px}
+select{font:inherit;padding:9px 12px;min-height:44px;border:1px solid var(--linie);border-radius:8px;background:var(--panou);color:var(--text)}
+#cifre{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card{background:var(--panou);border:1px solid var(--linie);border-radius:12px;padding:16px}
+#cifre b{display:block;font-size:28px;line-height:1.3;font-weight:600;white-space:nowrap}
+.legenda{display:flex;gap:16px;font-size:14px;margin-top:8px}
+.legenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.grafic{position:relative;margin-top:10px}
+svg{display:block;width:100%}
+svg text{fill:var(--sters);font-size:13px}
+.info{position:absolute;top:0;width:190px;pointer-events:none;white-space:pre-line;background:var(--panou);border:1px solid var(--linie);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003}
+.derulare{overflow-x:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--linie);white-space:nowrap}
+th{font-weight:500;color:var(--sters);white-space:normal;vertical-align:bottom}
+th:first-child,td:first-child{text-align:left}
+tfoot td{font-weight:600;border-top:2px solid var(--sters)}
+a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Panouri fotovoltaice</h1><p id="rezumat"></p><p class="sters" id="citit"></p></div>
+    <label>Luna <select id="luna"></select></label>
+  </header>
+  <section id="cifre" aria-label="Totalul lunii"></section>
+  <section class="card"><h2>Producție și consum pe zile</h2><p class="sters">kWh pe zi, cum îi afișează CloudInverter</p>
+    <div class="legenda"><span><i style="background:var(--prod)"></i>Producție</span><span><i style="background:var(--cons)"></i>Consum</span></div><div class="grafic" id="g-energie"></div></section>
+  <section class="card"><h2>Ore de soare pe zile</h2><p class="sters" id="nota-soare">Ore cu soare direct la Movilița, Vrancea, estimate din modele meteo</p><div class="grafic" id="g-soare"></div></section>
+  <section class="card"><h2>Nivelul bateriei pe zile</h2><p class="sters">Bara arată minimul și maximul zilei, iar punctul nivelul de la ultima citire, în %</p><div class="grafic" id="g-baterie"></div></section>
+  <section class="card"><h2>Toate valorile pe zile</h2><p class="sters" id="nota-baterie"></p>
+    <div class="derulare"><table><thead id="cap"></thead><tbody id="randuri"></tbody><tfoot id="total"></tfoot></table></div>
+    <p class="sters" id="nota-total" style="margin-top:12px"></p></section>
+  <p class="sters">Energie și baterie: CloudInverter. Ore de soare: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0).</p>
+</main>
+<script type="application/json" id="date-incluse">null</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const VOLTI = 51.2; // tensiune nominala presupusa, baterie LiFePO4 de 48 V
+const LUNI = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
+const nr = (v, z = 0) => v == null ? '—' : v.toLocaleString('ro-RO', {minimumFractionDigits: z, maximumFractionDigits: z});
+const suma = (r, k) => r.reduce((s, z) => s + (z[k] ?? 0), 0);
+let D, luna;
+
+const el = (tip, text, tata) => { const e = document.createElement(tip); if (text != null) e.textContent = text; tata?.append(e); return e; };
+const svgEl = (tip, atribute, tata, text) => {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tip);
+  for (const [k, v] of Object.entries(atribute)) k === 'fill' || k === 'stroke' ? e.style[k] = v : e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  tata?.append(e);
+  return e;
+};
+
+function grafic(id, randuri, {max, unitate = '', titlu, deseneaza, info}) {
+  const cutie = $(id), W = cutie.clientWidth, H = 240, L = 44, J = 24, S = 10;
+  cutie.replaceChildren();
+  const pas = [1, 2, 5, 10, 20, 25, 50].find((p) => max / p <= 5) ?? 100, sus = Math.max(pas, Math.ceil(max / pas) * pas);
+  const y = (v) => H - J - v / sus * (H - J - S), latime = (W - L) / randuri.length, x = (i) => L + i * latime;
+  const svg = svgEl('svg', {height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': titlu}, cutie);
+  for (let t = 0; t <= sus; t += pas) {
+    svgEl('line', {x1: L, x2: W, y1: y(t), y2: y(t), stroke: 'var(--linie)'}, svg);
+    svgEl('text', {x: L - 6, y: y(t) + 4, 'text-anchor': 'end'}, svg, t + unitate);
+  }
+  const la = Math.ceil(24 / latime);
+  randuri.forEach((r, i) => {
+    if (i % la === 0) svgEl('text', {x: x(i) + latime / 2, y: H - 6, 'text-anchor': 'middle'}, svg, r.zi);
+    deseneaza(svg, r, x(i) + latime / 2, latime * 0.76, y);
+  });
+  const nota = el('div', null, cutie); nota.className = 'info'; nota.hidden = true;
+  randuri.forEach((r, i) => {
+    const z = svgEl('rect', {x: x(i), y: 0, width: latime, height: H, fill: 'transparent'}, svg);
+    const arata = () => { nota.textContent = info(r); nota.hidden = false; nota.style.left = Math.max(0, Math.min(W - 190, x(i) > W / 2 ? x(i) - 196 : x(i) + latime + 6)) + 'px'; };
+    z.addEventListener('pointerenter', arata); z.addEventListener('pointerdown', arata);
+    z.addEventListener('pointerleave', () => { nota.hidden = true; });
+  });
+}
+const bara = (svg, x, w, jos, sus, fill, opacitate = 1) => svgEl('rect', {x, width: Math.max(1, w), y: sus, height: Math.max(0, jos - sus), rx: Math.min(3, w / 2), fill, opacity: opacitate}, svg);
+
+function arata() {
+  const T = D.luni[luna], kwh = (soc) => soc / 100 * D.capacitate_ah * VOLTI / 1000, curenta = luna === D.citit_la.slice(0, 7);
+  const R = Object.entries(D.zile).filter(([d]) => d.startsWith(luna)).map(([d, z]) => ({...z, zi: +d.slice(8), kwh_final: kwh(z.soc_final)}));
+  const nume = LUNI[+luna.slice(5) - 1], cuSoare = R.filter((r) => r.ore_soare != null), soare = cuSoare.length ? suma(R, 'ore_soare') : null;
+  const [an, l, z] = D.citit_la.slice(0, 10).split('-');
+  $('rezumat').textContent = `În ${nume} ${luna.slice(0, 4)}, din ${nr(T.consum)} kWh consumați, ${nr(T.din_productie_proprie)} kWh` + (T.consum ? ` (${nr(T.din_productie_proprie / T.consum * 100)}%)` : '') + ` au venit din panouri și baterie, iar ${nr(T.din_retea)} kWh din rețea.`;
+  $('citit').textContent = `Ultima citire: ${z}.${l}.${an}, ora ${D.citit_la.slice(11)}.` + (curenta ? ' Ziua ultimei citiri este parțială.' : '');
+  const sub = curenta ? 'total luna, până acum' : 'total luna';
+  $('cifre').replaceChildren(...[
+    ['Producție', nr(T.productie) + ' kWh', sub], ['Consum', nr(T.consum) + ' kWh', sub], ['Export în rețea', nr(T.export) + ' kWh', sub],
+    ['Luat din rețea', nr(T.din_retea) + ' kWh', sub], ['Ore de soare', soare == null ? '—' : nr(soare, 1) + ' h', soare == null ? 'indisponibil acum' : cuSoare.length < R.length ? `${cuSoare.length} din ${R.length} zile` : sub],
+    ['Baterie acum', nr(D.soc) + '%', `circa ${nr(kwh(D.soc), 1)} kWh, estimat`],
+  ].map(([t, v, s]) => { const c = el('div', t); c.className = 'card'; el('b', v, c); el('span', s, c).className = 'sters'; return c; }));
+
+  grafic('g-energie', R, {max: Math.max(1, ...R.flatMap((r) => [r.productie, r.consum])), titlu: 'Producția și consumul în kWh, pe zile',
+    deseneaza: (s, r, c, w, y) => { bara(s, c - w / 2, w / 2 - 1, y(0), y(r.productie), 'var(--prod)'); bara(s, c + 1, w / 2 - 1, y(0), y(r.consum), 'var(--cons)'); },
+    info: (r) => `${r.zi} ${nume}\nProducție: ${r.productie} kWh\nConsum: ${r.consum} kWh\nExport: ${r.export} kWh\nDin rețea: ${r.din_retea} kWh\nSoare: ${nr(r.ore_soare, 1)} h`});
+  if (cuSoare.length) grafic('g-soare', R, {max: Math.max(1, ...cuSoare.map((r) => r.ore_soare)), unitate: ' h', titlu: 'Orele de soare, pe zile',
+    deseneaza: (s, r, c, w, y) => { if (r.ore_soare != null) bara(s, c - w / 2, w, y(0), y(r.ore_soare), 'var(--soare)'); },
+    info: (r) => `${r.zi} ${nume}\nSoare: ${nr(r.ore_soare, 1)} h\nProducție: ${r.productie} kWh`});
+  else $('g-soare').textContent = 'Orele de soare nu sunt disponibile acum. Pagina le cere din nou la următoarea deschidere.';
+  grafic('g-baterie', R, {max: 100, unitate: '%', titlu: 'Nivelul minim, maxim și final al bateriei, pe zile',
+    deseneaza: (s, r, c, w, y) => { const g = Math.min(12, w); bara(s, c - g / 2, g, y(r.soc_min) + 1, y(r.soc_max) - 1, 'var(--bat)', 0.45); svgEl('circle', {cx: c, cy: y(r.soc_final), r: 4, fill: 'var(--bat)', stroke: 'var(--panou)', 'stroke-width': 2}, s); },
+    info: (r) => `${r.zi} ${nume}, ora ${r.ultima_citire}\nLa final: ${r.soc_final}% (≈ ${nr(r.kwh_final, 1)} kWh)\nMinim: ${r.soc_min}%\nMaxim: ${r.soc_max}%\nÎncărcat: ${r.incarcat} kWh\nDescărcat: ${r.descarcat} kWh`});
+
+  const C = [['Producție', 'productie'], ['Consum', 'consum'], ['Export', 'export'], ['Ore de soare', 'ore_soare', 1], ['Baterie final %', 'soc_final'], ['Baterie kWh (estimat)', 'kwh_final', 1], ['Din rețea', 'din_retea'], ['Încărcat în baterie', 'incarcat'], ['Descărcat din baterie', 'descarcat'], ['Baterie min %', 'soc_min'], ['Baterie max %', 'soc_max']];
+  const rand = (parinte, prim, valori, tip = 'td') => { const tr = el('tr', null, parinte); el(tip, prim, tr); valori.forEach((v) => el(tip, v, tr)); };
+  for (const id of ['cap', 'randuri', 'total']) $(id).replaceChildren();
+  rand($('cap'), 'Zi', C.map(([t]) => t), 'th');
+  for (const r of [...R].reverse()) rand($('randuri'), `${r.zi} ${nume.slice(0, 3)}`, C.map(([, k, z]) => nr(r[k], z)));
+  rand($('total'), 'Total lună', C.map(([, k, z]) => k === 'ore_soare' ? nr(soare, 1) : k in T ? nr(T[k], z) : ''));
+  $('nota-baterie').textContent = `Energia este în kWh. „Baterie kWh” este o estimare: procentul × ${D.capacitate_ah} Ah × ${nr(VOLTI, 1)} V nominal, adică circa ${nr(kwh(100), 1)} kWh la 100%.`;
+  const sp = suma(R, 'productie'), sc = suma(R, 'consum');
+  $('nota-total').textContent = sp === T.productie && sc === T.consum ? '' : `Totalul lunii este cel afișat de CloudInverter. Suma zilelor este ${nr(sp)} kWh la producție și ${nr(sc)} kWh la consum, cel mai probabil pentru că aplicația taie zecimalele la valorile zilnice.`;
+}
+
+// Zilele fara ore de soare se cer direct de la Open-Meteo (pastreaza ultimele ~3 luni).
+async function completeazaSoarele() {
+  const limita = new Date(Date.now() - 85 * 864e5).toISOString().slice(0, 10), ultima = Object.keys(D.zile).at(-1);
+  const lipsa = Object.keys(D.zile).filter((d) => d >= limita && (D.zile[d].ore_soare == null || d === ultima));
+  if (!lipsa.length) return;
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=45.95&longitude=27.1&daily=sunshine_duration&timezone=Europe%2FBucharest&start_date=${lipsa[0]}&end_date=${lipsa.at(-1)}`);
+  if (!r.ok) return;
+  const {daily} = await r.json();
+  daily.time.forEach((d, i) => { if (lipsa.includes(d) && daily.sunshine_duration[i] != null) D.zile[d].ore_soare = Math.round(daily.sunshine_duration[i] / 360) / 10; });
+  arata();
+}
+
+(async () => {
+  D = JSON.parse($('date-incluse').textContent) ?? await fetch('date.json', {cache: 'no-cache'}).then((r) => r.json());
+  const luni = Object.keys(D.luni).sort().reverse();
+  luna = luni[0];
+  for (const l of luni) $('luna').add(new Option(`${LUNI[+l.slice(5) - 1]} ${l.slice(0, 4)}`, l));
+  $('luna').onchange = (e) => { luna = e.target.value; arata(); };
+  arata();
+  addEventListener('resize', arata);
+  completeazaSoarele().catch(() => {});
+})().catch(() => { $('rezumat').textContent = 'Datele nu s-au putut încărca.'; });
+</script>
+</body>
+</html>
