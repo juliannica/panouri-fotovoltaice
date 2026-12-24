@@ -151,7 +151,7 @@ function arataPvgis(T, R, nume, curenta) {
   const asteptat = P.luni[+luna.slice(5)].pe_zi * zile.length;
   const real = T.productie - suma(R.filter((r) => !zile.includes(r)), 'productie');
   $('pvgis-text').textContent = zile.length ? `În ${zile.length === 1 ? 'singura zi completă' : `cele ${zile.length} zile complete`} din ${nume}, panourile au produs ${nr(real)} kWh. Normal ar fi circa ${nr(asteptat)} kWh, deci ${nr(real / asteptat * 100)}% din cât era de așteptat.` : `Încă nu există o zi completă în ${nume}.`;
-  const unghi = S.inclinare == null ? `înclinarea optimă (${nr(P.inclinare)}°)` : `înclinarea de ${nr(S.inclinare)}°`;
+  const unghi = S.inclinare == null ? `înclinarea optimă (${nr(P.inclinare)}°)` : `înclinarea de ${nr(S.inclinare)}°` + (S.inclinare_estimata ? ' (estimată dintr-o fotografie a acoperișului)' : '');
   const DIRECTII = {'-90': 'est', '-45': 'sud-est', 0: 'sud', 45: 'sud-vest', 90: 'vest'};
   const spre = DIRECTII[S.orientare ?? 0] ? `orientarea spre ${DIRECTII[S.orientare ?? 0]}` : `orientarea la ${nr(S.orientare)}° față de sud`;
   const necunoscute = [S.inclinare == null && 'înclinarea', S.orientare == null && 'orientarea'].filter(Boolean);
