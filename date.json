@@ -1,5 +1,5 @@
 {
- "citit_la": "2026-12-29 07:36",
+ "citit_la": "2026-12-29 08:06",
  "soc": 14,
  "capacitate_ah": 280,
  "luni": {
@@ -349,8 +349,8 @@
    "soc_min": 14,
    "soc_max": 14,
    "soc_final": 14,
-   "ultima_citire": "07:35",
-   "ore_soare": 7.3
+   "ultima_citire": "08:05",
+   "ore_soare": 7.1
   }
  }
 }
