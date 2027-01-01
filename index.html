@@ -16,6 +16,7 @@ h2{font-size:18px;margin:0 0 2px;font-weight:600}
 p{margin:0;max-width:75ch}
 .sters{color:var(--sters);font-size:14px}
 select{font:inherit;padding:9px 12px;min-height:44px;border:1px solid var(--linie);border-radius:8px;background:var(--panou);color:var(--text)}
+.cu-lista{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:center;margin-bottom:6px}
 #cifre{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .card{background:var(--panou);border:1px solid var(--linie);border-radius:12px;padding:16px}
 #cifre b{display:block;font-size:28px;line-height:1.3;font-weight:600;white-space:nowrap}
@@ -52,7 +53,7 @@ a{color:inherit}
     <p class="sters" id="pvgis-nota" style="margin-top:8px"></p></section>
   <section class="card"><h2>Nivelul bateriei pe zile</h2><p class="sters">Bara arată minimul și maximul zilei, iar punctul nivelul de la ultima citire, în %</p>
     <div class="legenda totaluri"><em class="eticheta-total"></em><span>Încărcat <b id="tot-inc"></b></span><span>Descărcat <b id="tot-desc"></b></span></div><div class="grafic" id="g-baterie"></div></section>
-  <section class="card"><h2>Toate valorile pe zile</h2><p class="sters" id="nota-baterie"></p>
+  <section class="card"><div class="cu-lista"><h2>Toate valorile pe zile</h2><label>Luna <select id="luna-tabel"></select></label></div><p class="sters" id="nota-baterie"></p>
     <div class="derulare"><table><thead id="cap"></thead><tbody id="randuri"></tbody><tfoot id="total"></tfoot></table></div>
     <p class="sters" id="nota-total" style="margin-top:12px"></p></section>
   <p class="sters">Energie și baterie: CloudInverter. Ore de soare: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Producție normală: <a href="https://re.jrc.ec.europa.eu/pvg_tools/en/">PVGIS</a>, © Uniunea Europeană.</p>
@@ -102,7 +103,7 @@ const bara = (svg, x, w, jos, sus, fill, opacitate = 1) => svgEl('rect', {x, wid
 
 function arata() {
   const T = D.luni[luna], kwh = (soc) => soc / 100 * D.capacitate_ah * VOLTI / 1000, curenta = luna === D.citit_la.slice(0, 7);
-  const R = Object.entries(D.zile).filter(([d]) => d.startsWith(luna)).map(([d, z]) => ({...z, zi: +d.slice(8), kwh_final: kwh(z.soc_final)}));
+  const R = Object.entries(D.zile).filter(([d]) => d.startsWith(luna)).map(([d, z]) => ({...z, zi: +d.slice(8), kwh_final: z.soc_final == null ? null : kwh(z.soc_final)}));
   const nume = LUNI[+luna.slice(5) - 1], cuSoare = R.filter((r) => r.ore_soare != null), soare = cuSoare.length ? suma(R, 'ore_soare') : null;
   const [an, l, z] = D.citit_la.slice(0, 10).split('-');
   $('rezumat').textContent = `În ${nume} ${luna.slice(0, 4)}, din ${nr(T.consum)} kWh consumați, ${nr(T.din_productie_proprie)} kWh` + (T.consum ? ` (${nr(T.din_productie_proprie / T.consum * 100)}%)` : '') + ` au venit din panouri și baterie, iar ${nr(T.din_retea)} kWh din rețea.`;
@@ -125,8 +126,8 @@ function arata() {
     info: (r) => `${r.zi} ${nume}\nSoare: ${nr(r.ore_soare, 1)} h\nProducție: ${r.productie} kWh`});
   else $('g-soare').textContent = 'Orele de soare nu sunt disponibile acum. Pagina le cere din nou la următoarea deschidere.';
   grafic('g-baterie', R, {max: 100, unitate: '%', titlu: 'Nivelul minim, maxim și final al bateriei, pe zile',
-    deseneaza: (s, r, c, w, y) => { const g = Math.min(12, w); bara(s, c - g / 2, g, y(r.soc_min) + 1, y(r.soc_max) - 1, 'var(--bat)', 0.45); svgEl('circle', {cx: c, cy: y(r.soc_final), r: 4, fill: 'var(--bat)', stroke: 'var(--panou)', 'stroke-width': 2}, s); },
-    info: (r) => `${r.zi} ${nume}, ora ${r.ultima_citire}\nLa final: ${r.soc_final}% (≈ ${nr(r.kwh_final, 1)} kWh)\nMinim: ${r.soc_min}%\nMaxim: ${r.soc_max}%\nÎncărcat: ${r.incarcat} kWh\nDescărcat: ${r.descarcat} kWh`});
+    deseneaza: (s, r, c, w, y) => { if (r.soc_final == null) return; const g = Math.min(12, w); bara(s, c - g / 2, g, y(r.soc_min) + 1, y(r.soc_max) - 1, 'var(--bat)', 0.45); svgEl('circle', {cx: c, cy: y(r.soc_final), r: 4, fill: 'var(--bat)', stroke: 'var(--panou)', 'stroke-width': 2}, s); },
+    info: (r) => r.soc_final == null ? `${r.zi} ${nume}\nNivelul bateriei lipsește` : `${r.zi} ${nume}, ora ${r.ultima_citire}\nLa final: ${r.soc_final}% (≈ ${nr(r.kwh_final, 1)} kWh)\nMinim: ${r.soc_min}%\nMaxim: ${r.soc_max}%\nÎncărcat: ${r.incarcat} kWh\nDescărcat: ${r.descarcat} kWh`});
 
   arataPvgis(T, R, nume, curenta);
 
@@ -179,8 +180,18 @@ async function completeazaSoarele() {
   D = JSON.parse($('date-incluse').textContent) ?? await fetch('date.json', {cache: 'no-cache'}).then((r) => r.json());
   const luni = Object.keys(D.luni).sort().reverse();
   luna = luni[0];
-  for (const l of luni) $('luna').add(new Option(`${LUNI[+l.slice(5) - 1]} ${l.slice(0, 4)}`, l));
-  $('luna').onchange = (e) => { luna = e.target.value; arata(); };
+  const liste = [$('luna'), $('luna-tabel')];
+  for (const lista of liste) {
+    for (const l of luni) lista.add(new Option(`${LUNI[+l.slice(5) - 1]} ${l.slice(0, 4)}`, l));
+    lista.onchange = () => {
+      // pagina isi schimba inaltimea cu luna, asa ca tinem lista folosita pe loc
+      const inainte = lista.getBoundingClientRect().top;
+      luna = lista.value;
+      for (const x of liste) x.value = luna;
+      arata();
+      scrollBy(0, lista.getBoundingClientRect().top - inainte);
+    };
+  }
   arata();
   addEventListener('resize', arata);
   completeazaSoarele().catch(() => {});

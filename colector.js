@@ -19,7 +19,9 @@ window.__cules = {stare: 'lucrez'};
           // jurnalul ajunge in logurile publice: doar starea si inceputul raspunsului, fara siruri lungi (token, serie)
           const text = typeof this.response === 'string' ? this.response : JSON.stringify(this.response);
           window.__jurnal = `${n}: stare ${this.status}, ${Date.now() - t0} ms, ${text?.length} caractere, ${JSON.stringify((text ?? '').slice(0, 160).replace(/[\w-]{12,}/g, '…'))}`;
-          try { (window.__prins[n] ||= []).push(typeof this.response === 'string' ? JSON.parse(this.response) : this.response); } catch {}
+          let corp = null;
+          try { corp = typeof this.response === 'string' ? JSON.parse(this.response) : this.response; } catch {}
+          (window.__prins[n] ||= []).push(corp); // null = CloudInverter a raspuns cu eroare
         });
       }
       return send.apply(this, arguments);
@@ -37,7 +39,7 @@ window.__cules = {stare: 'lucrez'};
     for (let i = 0; i < 80; i++) { await s(300); if (nume.every((n) => prins[n]?.length)) { await s(300); return nume.map((n) => prins[n].at(-1)); } }
     throw new Error('fara raspuns: ' + nume.join(', ') + ' la ' + camp() + ' (' + window.__jurnal + ')');
   };
-  const out = {luni: {}, zile: {}};
+  const out = {luni: {}, zile: {}, lipsa: []};
   // informatii curente
   fila('Information'); await s(4000);
   const text = document.querySelector('main').innerText;
@@ -48,9 +50,11 @@ window.__cules = {stare: 'lucrez'};
   out.azi_incarcat = nr('Daily Charge Energy'); out.azi_descarcat = nr('Daily Discharge Energy');
   // zile: graficul la 5 minute, de azi inapoi pana la DE_LA
   let [zi] = await dupa(() => fila('Chart'), ['dayProductionAndConsumptionAreaTime']);
+  const azi = camp();
   for (;;) {
-    const d = camp(), v = (zi.Data || []).filter((x) => x.SOC !== null && x.SOC !== '');
+    const d = camp(), v = (zi?.Data || []).filter((x) => x.SOC !== null && x.SOC !== '');
     if (v.length) { const q = v.map((x) => +x.SOC); out.zile[d] = {soc_min: Math.min(...q), soc_max: Math.max(...q), soc_final: q.at(-1), ultima_citire: v.at(-1).inTime.slice(0, 5)}; }
+    if (!zi?.Data) out.lipsa.push(`${d} (${window.__jurnal})`);
     if (d <= DE_LA) break;
     [zi] = await dupa(inapoi, ['dayProductionAndConsumptionAreaTime']);
     if (camp() >= d) throw new Error('data nu s-a schimbat de la ' + d);
@@ -60,14 +64,15 @@ window.__cules = {stare: 'lucrez'};
   let [arie, total] = await dupa(() => mod('Month'), L);
   for (;;) {
     const luna = camp().slice(0, 7);
-    out.luni[luna] = {total: {productie: +total.Production, consum: +total.Consumption, export: +total.ToGrid, din_retea: +total.FromGrid, din_productie_proprie: +total.SelfProduction},
+    if (arie?.Data && total) out.luni[luna] = {total: {productie: +total.Production, consum: +total.Consumption, export: +total.ToGrid, din_retea: +total.FromGrid, din_productie_proprie: +total.SelfProduction},
       zile: Object.fromEntries(arie.Data.map((z) => [luna + '-' + String(z.day).padStart(2, '0'), {productie: z.Production, consum: z.Consumption, export: z.powerToGrid, din_retea: z.powerFromGrid, incarcat: z.powerToBattery, descarcat: z.powerFromBattery}]))};
+    else out.lipsa.push(`luna ${luna} (${window.__jurnal})`);
     if (luna <= DE_LA.slice(0, 7)) break;
     [arie, total] = await dupa(inapoi, L);
     if (camp().slice(0, 7) >= luna) throw new Error('luna nu s-a schimbat');
   }
   // pastreaza numai zilele cerute
-  for (const l of Object.values(out.luni)) for (const d of Object.keys(l.zile)) if (!(d in out.zile)) delete l.zile[d];
+  for (const l of Object.values(out.luni)) for (const d of Object.keys(l.zile)) if (d < DE_LA || d > azi) delete l.zile[d];
   window.__cules = {stare: 'gata', date: out};
 })().catch((e) => { window.__cules = {stare: 'eroare', mesaj: String(e.message || e)}; });
 'pornit'

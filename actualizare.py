@@ -48,6 +48,10 @@ def citeste(de_la):
         browser.close()
     if cules["stare"] != "gata":
         raise SystemExit("Citirea nu a reusit: " + cules["mesaj"])
+    for lipsa in cules["date"]["lipsa"]:
+        print("CloudInverter nu a dat datele pentru", lipsa)
+    if not cules["date"]["luni"]:
+        raise SystemExit("CloudInverter nu a dat nicio luna.")
     return cules["date"]
 
 
@@ -59,7 +63,7 @@ def imbina(vechi, nou):
         if not continut["zile"]:
             continue
         for zi, energie in continut["zile"].items():
-            zile[zi] = {**zile.get(zi, {}), **energie, **nou["zile"][zi]}
+            zile[zi] = {**zile.get(zi, {}), **energie, **nou["zile"].get(zi, {})}
         luni[luna] = {**luni.get(luna, {}), **continut["total"]}
     # Invertorul da doar contorul total al bateriei, asa ca luna curenta este
     # totalul minus lunile dinainte. O luna noua inchide luna precedenta.
