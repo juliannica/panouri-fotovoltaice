@@ -29,13 +29,18 @@ with sync_playwright() as p:
     g.locator("main .ant-select:visible").first.click(); g.wait_for_timeout(800)
     g.locator(".ant-select-item-option:visible, .ant-select-tree-title:visible").get_by_text("PV", exact=True).first.click(); g.wait_for_timeout(1500)
     print("DUPA PV", [ascunde(x) for x in g.locator(".ant-select-item-option:visible, .ant-select-tree-title:visible, .ant-cascader-menu-item:visible").all_inner_texts()])
-    g.keyboard.press("Escape"); R.clear()
-    g.locator("main button:visible").filter(has_text="Ok").first.click(); g.wait_for_timeout(5000)
-    print("TEXT", ascunde(g.locator("main").inner_text()[-700:]).replace("\n", " | "), g.locator("main .ant-picker input").evaluate_all("x=>x.map(e=>e.value)"))
+    g.keyboard.press("Escape")
+    print("PICKER", ascunde(g.locator("main .ant-picker").evaluate_all("x=>x.map(e=>e.className+' '+e.querySelectorAll('input').length+' '+e.querySelector('input').placeholder+' ro='+e.querySelector('input').readOnly)")))
     def sumar(x):
         rows = x if isinstance(x, list) else x.get("Data") or x.get("data") or x if isinstance(x, dict) else x
         return ascunde(json.dumps(rows)[:700])
-    for z in range(13):
+    import datetime as dt
+    for z in ["2027-01-01", "2026-12-29", "2026-12-21", "2026-12-13", "2026-12-09", "2026-12-08", "2026-12-05"]:
+        R.clear(); n = g.locator("main .ant-picker:visible input").count()
+        for k in range(n):
+            c = g.locator("main .ant-picker:visible input").nth(k); c.click(); c.fill(z); c.press("Enter"); g.wait_for_timeout(500)
+        g.locator("main button:visible").filter(has_text="Ok").first.click(); g.wait_for_timeout(4000)
+        print("DATA", z, n, g.locator("main .ant-picker:visible input").evaluate_all("x=>x.map(e=>e.value)"), "raspunsuri", len(R))
         for st, n, x in R:
             print("RASP", z, st, n, sumar(x))
             L = x.get("Data") if isinstance(x, dict) else x
@@ -48,8 +53,3 @@ with sync_playwright() as p:
                         try: o.setdefault(k, {}).setdefault(h, []).append(float(w))
                         except (ValueError, TypeError): pass
                 print("SERII", z, len(L), json.dumps({k: {h: [round(sum(a) / len(a), 1), max(a)] for h, a in c.items() if max(a) > 0} for k, c in o.items()})[:3000])
-        R.clear()
-        pk = g.locator("main .ant-picker:visible")
-        if not pk.count(): print("fara data"); break
-        g.evaluate("""() => { const p=[...document.querySelectorAll('main .ant-picker')].filter(e=>e.offsetParent).at(-1); p.closest('.ant-space-item')?.previousElementSibling?.querySelector('.anticon-left')?.dispatchEvent(new MouseEvent('click',{bubbles:true})); }"""); g.wait_for_timeout(3500)
-        print("DATA", g.locator("main .ant-picker:visible input").last.input_value())
