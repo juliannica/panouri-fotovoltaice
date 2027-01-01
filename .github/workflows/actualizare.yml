@@ -8,8 +8,8 @@ on:
       timezone: "Europe/Bucharest"
   workflow_dispatch:
 permissions:
-  contents: write
-concurrency: actualizare
+  contents: read
+concurrency: analiza
 jobs:
   actualizare:
     runs-on: ubuntu-latest
@@ -22,9 +22,4 @@ jobs:
       - env:
           CLOUDINVERTER_USER: ${{ secrets.CLOUDINVERTER_USER }}
           CLOUDINVERTER_PASSWORD: ${{ secrets.CLOUDINVERTER_PASSWORD }}
-        run: python actualizare.py
-      - run: |
-          git config user.name "actualizare"
-          git config user.email "actualizare@users.noreply.github.com"
-          git add date.json
-          git diff --cached --quiet || { git commit -m "Date noi"; git push; }
+        run: python analiza.py
