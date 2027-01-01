@@ -19,11 +19,7 @@ with sync_playwright() as p:
     L = g.locator("main").inner_text().split("\n")
     for i, l in enumerate(L):
         if re.search(r"PV|string|MPPT|solar|rated|generat|producti", l, re.I): print("INFO", ascunde(" | ".join(L[i:i + 2])))
-    R = []; P = []
-    def cerere(r):
-        if r.resource_type in ("xhr", "fetch"):
-            P.append(ascunde(r.url.split("/")[-1])[:200] + " CORP " + ascunde(re.sub(r"(?i)(token|sn|serial|user|account|pass)[^&,]*", r"\1=…", r.post_data or ""))[:250])
-    g.on("request", cerere)
+    R = []
     def q(r):
         if r.request.resource_type in ("xhr", "fetch"):
             try: R.append((r.status, ascunde(r.url.split("?")[0].split("/")[-1]), r.json() if r.status == 200 else None))
@@ -40,13 +36,14 @@ with sync_playwright() as p:
         return ascunde(json.dumps(rows)[:700])
     import datetime as dt
     for z in ["2027-01-01", "2026-12-31", "2026-12-30", "2026-12-29", "2026-12-21", "2026-12-20", "2026-12-15", "2026-12-14", "2026-12-13", "2026-12-09", "2026-12-08"]:
-        R.clear(); P.clear(); n = g.locator("main .ant-picker:visible input").count()
+        R.clear(); n = g.locator("main .ant-picker:visible input").count()
         for k in range(n):
             c = g.locator("main .ant-picker:visible input").nth(k); c.click(); c.fill(z); c.press("Enter"); g.wait_for_timeout(500)
         g.locator("main button:visible").filter(has_text="Ok").first.click(); g.wait_for_timeout(4000)
-        print("DATA", z, n, g.locator("main .ant-picker:visible input").evaluate_all("x=>x.map(e=>e.value)"), "raspunsuri", [(r[0]) for r in R], P)
+        print("DATA", z, n, g.locator("main .ant-picker:visible input").evaluate_all("x=>x.map(e=>e.value)"), "raspunsuri", [r[0] for r in R])
         for st, n, x in R:
             L = x
+            if x is None: continue
             while isinstance(L, dict): L = next((v for v in L.values() if isinstance(v, (list, dict)) and v), [])
             for v in L:
                 if z != "2027-01-01" and "07:00" <= v["inTime"] <= "17:00": print("RASP", v["inTime"][:5], *[v[f"mppt{m}{c}dc"] for m in (1, 2) for c in "VIP"])
