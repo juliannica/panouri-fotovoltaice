@@ -137,7 +137,7 @@ function arata() {
   rand($('cap'), 'Zi', C.map(([t]) => t), 'th');
   for (const r of [...R].reverse()) rand($('randuri'), `${r.zi} ${nume.slice(0, 3)}`, C.map(([, k, z]) => nr(r[k], z)));
   rand($('total'), 'Total lună', C.map(([, k, z]) => k === 'ore_soare' ? nr(soare, 1) : k in T ? nr(T[k], z) : ''));
-  $('nota-baterie').textContent = `Energia este în kWh. „Baterie kWh” este o estimare: procentul × ${D.capacitate_ah} Ah × ${nr(VOLTI, 1)} V nominal, adică circa ${nr(kwh(100), 1)} kWh la 100%.`;
+  $('nota-baterie').textContent = `Energia este în kWh. „Baterie kWh” este o estimare: procentul × ${D.capacitate_ah} Ah × ${nr(VOLTI, 1)} V nominal, adică circa ${nr(kwh(100), 1)} kWh la 100%.` + R.filter((r) => `${luna}-${String(r.zi).padStart(2, '0')}` < D.citit_la.slice(0, 10) && (r.ultima_citire ?? '') < '23:00').map((r) => ` Pentru ${r.zi} ${nume}, nivelul bateriei este ${r.ultima_citire ? `doar cel de până la ora ${r.ultima_citire}` : 'necunoscut'}, pentru că CloudInverter nu a mai dat graficul zilei.`).join('');
   const sp = suma(R, 'productie'), sc = suma(R, 'consum');
   $('nota-total').textContent = sp === T.productie && sc === T.consum ? '' : `Totalul lunii este cel afișat de CloudInverter. Suma zilelor este ${nr(sp)} kWh la producție și ${nr(sc)} kWh la consum, cel mai probabil pentru că aplicația taie zecimalele la valorile zilnice.`;
 }

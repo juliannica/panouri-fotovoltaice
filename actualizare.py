@@ -142,6 +142,9 @@ def main():
     vechi = json.loads(DATE.read_text())
     # Recitim si ultimele doua zile pastrate, pentru ca ultima era incompleta.
     de_la = (dt.date.fromisoformat(max(vechi["zile"])) - dt.timedelta(days=1)).isoformat()
+    # Cateva zile reincercam si zilele al caror nivel de baterie a ramas incomplet.
+    limita = (dt.date.fromisoformat(max(vechi["zile"])) - dt.timedelta(days=7)).isoformat()
+    de_la = min([de_la, *(zi for zi, v in vechi["zile"].items() if zi >= limita and v.get("ultima_citire", "") < "23:00" and zi < de_la)])
     date = imbina(vechi, citeste(de_la))
     adauga_soare(date, de_la)
     adauga_pvgis(date, vechi)
