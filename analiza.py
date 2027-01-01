@@ -34,20 +34,25 @@ with sync_playwright() as p:
     def sumar(x):
         rows = x if isinstance(x, list) else x.get("Data") or x.get("data") or x if isinstance(x, dict) else x
         return ascunde(json.dumps(rows)[:700])
-    import datetime as dt
-    for z in ["2027-01-01", "2026-12-31", "2026-12-30", "2026-12-29", "2026-12-21", "2026-12-20", "2026-12-15", "2026-12-14", "2026-12-13", "2026-12-09", "2026-12-08"]:
-        R.clear(); n = g.locator("main .ant-picker:visible input").count()
-        for k in range(n):
-            c = g.locator("main .ant-picker:visible input").nth(k); c.click(); c.fill(z); c.press("Enter"); g.wait_for_timeout(500)
-        g.locator("main button:visible").filter(has_text="Ok").first.click(); g.wait_for_timeout(4000)
-        print("DATA", z, n, g.locator("main .ant-picker:visible input").evaluate_all("x=>x.map(e=>e.value)"), "raspunsuri", [r[0] for r in R])
-        for st, n, x in R:
-            L = x
-            if x is None: continue
-            while isinstance(L, dict): L = next((v for v in L.values() if isinstance(v, (list, dict)) and v), [])
-            for v in L:
-                if z != "2027-01-01" and "07:00" <= v["inTime"] <= "17:00": print("RASP", v["inTime"][:5], *[v[f"mppt{m}{c}dc"] for m in (1, 2) for c in "VIP"])
-    g.get_by_role("tab", name="Logs").click(); g.wait_for_timeout(5000)
-    print("LOGS", ascunde(g.locator("main").inner_text()[:1800]).replace("\n", " | "))
-    print("LOGS CONTROALE", [ascunde(x) for x in g.locator("main button:visible, main .ant-select:visible, main .ant-radio-button-wrapper:visible, main .ant-picker:visible").evaluate_all("x=>x.map(e=>e.className.slice(0,40)+':'+(e.innerText||e.querySelector('input')?.placeholder||''))")])
-    print("MENIU", [ascunde(x) for x in g.locator("a:visible, [role=menuitem]:visible").all_inner_texts()])
+    g.get_by_role("tab", name="Logs").click(); g.wait_for_timeout(4000)
+    c = g.locator("main .ant-picker:visible input")
+    print("DATA inputuri", c.evaluate_all("x=>x.map(e=>e.placeholder+'='+e.value+' ro='+e.readOnly)"))
+    c.nth(0).click(); c.nth(0).fill("2026-12-01"); c.nth(0).press("Enter"); g.wait_for_timeout(600)
+    c.nth(1).fill("2027-01-02"); c.nth(1).press("Enter"); g.wait_for_timeout(600)
+    g.locator("main button:visible").filter(has_text="Search").first.click(); g.wait_for_timeout(5000)
+    print("DATA inputuri", c.evaluate_all("x=>x.map(e=>e.value)"))
+    for pag in range(12):
+        for l in g.locator("main tbody tr:visible").all_inner_texts():
+            m = re.search(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d).*?(Active|Inactive)\s+(.*)", l, re.S)
+            if m: print("LOGS", *m.groups())
+        print("LOGS total", g.locator("main .ant-pagination-total-text").all_inner_texts())
+        n = g.locator("main .ant-pagination-next:visible")
+        if not n.count() or n.first.get_attribute("aria-disabled") == "true": break
+        n.first.click(); g.wait_for_timeout(2500)
+    b = g.locator("main button:visible").filter(has_text="Arc fault").first
+    if b.count():
+        b.click(); g.wait_for_timeout(2500)
+        print("LOGS detalii", ascunde(" | ".join(g.locator(".ant-modal:visible, .ant-drawer-content:visible, .ant-popover:visible, .ant-tooltip:visible").all_inner_texts())[:1500]).replace("\n", " | "))
+        g.keyboard.press("Escape")
+    g.get_by_role("tab", name="Current Alerts").click(); g.wait_for_timeout(3000)
+    print("LOGS alerte curente", ascunde(g.locator("main").inner_text()[-250:]).replace("\n", " | "))
