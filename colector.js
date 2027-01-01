@@ -12,9 +12,16 @@ window.__cules = {stare: 'lucrez'};
     XMLHttpRequest.prototype.open = function (m, u) { this.__nume = nume(u); return open.apply(this, arguments); };
     XMLHttpRequest.prototype.send = function () {
       const n = this.__nume;
-      if (n) this.addEventListener('load', () => {
-        try { (window.__prins[n] ||= []).push(typeof this.response === 'string' ? JSON.parse(this.response) : this.response); } catch {}
-      });
+      if (n) {
+        const t0 = Date.now();
+        window.__jurnal = `${n}: cerere trimisa, fara raspuns inca`;
+        this.addEventListener('loadend', () => {
+          // jurnalul ajunge in logurile publice: doar starea si inceputul raspunsului, fara siruri lungi (token, serie)
+          const text = typeof this.response === 'string' ? this.response : JSON.stringify(this.response);
+          window.__jurnal = `${n}: stare ${this.status}, ${Date.now() - t0} ms, ${text?.length} caractere, ${JSON.stringify((text ?? '').slice(0, 160).replace(/[\w-]{12,}/g, '…'))}`;
+          try { (window.__prins[n] ||= []).push(typeof this.response === 'string' ? JSON.parse(this.response) : this.response); } catch {}
+        });
+      }
       return send.apply(this, arguments);
     };
   }
@@ -25,9 +32,10 @@ window.__cules = {stare: 'lucrez'};
   // apasa, apoi asteapta raspunsurile noi declansate de acea apasare
   const dupa = async (apasa, nume) => {
     for (const n of nume) prins[n] = [];
+    window.__jurnal = 'nicio cerere trimisa';
     apasa();
     for (let i = 0; i < 80; i++) { await s(300); if (nume.every((n) => prins[n]?.length)) { await s(300); return nume.map((n) => prins[n].at(-1)); } }
-    throw new Error('fara raspuns: ' + nume.join(', ') + ' la ' + camp());
+    throw new Error('fara raspuns: ' + nume.join(', ') + ' la ' + camp() + ' (' + window.__jurnal + ')');
   };
   const out = {luni: {}, zile: {}};
   // informatii curente
