@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 ascunde = lambda s: re.sub(r"[\w-]{12,}", "…", str(s))
 with sync_playwright() as p:
     g = p.chromium.launch().new_context(locale="en-US", timezone_id="Europe/Bucharest", viewport={"width": 1400, "height": 1000}).new_page()
-    g.set_default_timeout(60000); prins = []
+    g.set_default_timeout(20000); prins = []
     def pe(r):
         if "dayProductionAndConsumptionAreaTime" in r.url:
             try: prins.append(r.json())
@@ -37,22 +37,23 @@ with sync_playwright() as p:
     g.get_by_role("tab", name="Logs").click(); g.wait_for_timeout(4000)
     c = g.locator("main .ant-picker:visible input")
     print("DATA inputuri", c.evaluate_all("x=>x.map(e=>e.placeholder+'='+e.value+' ro='+e.readOnly)"))
-    c.nth(0).click(); c.nth(0).fill("2026-12-01"); c.nth(0).press("Enter"); g.wait_for_timeout(600)
-    c.nth(1).fill("2027-01-02"); c.nth(1).press("Enter"); g.wait_for_timeout(600)
-    g.locator("main button:visible").filter(has_text="Search").first.click(); g.wait_for_timeout(5000)
-    print("DATA inputuri", c.evaluate_all("x=>x.map(e=>e.value)"))
-    for pag in range(12):
-        for l in g.locator("main tbody tr:visible").all_inner_texts():
-            m = re.search(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d).*?(Active|Inactive)\s+(.*)", l, re.S)
-            if m: print("LOGS", *m.groups())
-        print("LOGS total", g.locator("main .ant-pagination-total-text").all_inner_texts())
-        n = g.locator("main .ant-pagination-next:visible")
-        if not n.count() or n.first.get_attribute("aria-disabled") == "true": break
-        n.first.click(); g.wait_for_timeout(2500)
-    b = g.locator("main button:visible").filter(has_text="Arc fault").first
-    if b.count():
-        b.click(); g.wait_for_timeout(2500)
-        print("LOGS detalii", ascunde(" | ".join(g.locator(".ant-modal:visible, .ant-drawer-content:visible, .ant-popover:visible, .ant-tooltip:visible").all_inner_texts())[:1500]).replace("\n", " | "))
-        g.keyboard.press("Escape")
-    g.get_by_role("tab", name="Current Alerts").click(); g.wait_for_timeout(3000)
-    print("LOGS alerte curente", ascunde(g.locator("main").inner_text()[-250:]).replace("\n", " | "))
+    def alege(z):
+        for _ in range(4):
+            t = g.locator(f".ant-picker-dropdown:visible td[title='{z}'].ant-picker-cell-in-view")
+            if t.count(): t.first.click(); g.wait_for_timeout(500); return True
+            g.locator(".ant-picker-dropdown:visible .ant-picker-header-prev-btn").first.click(); g.wait_for_timeout(400)
+        return False
+    for a, b in (("2026-12-20", "2026-12-26"), ("2026-12-13", "2026-12-19"), ("2026-12-06", "2026-12-12"), ("2026-12-01", "2026-12-05")):
+        try:
+            c.nth(0).click(); g.wait_for_timeout(800); ok = alege(a); ok2 = alege(b)
+            g.locator("main button:visible").filter(has_text="Search").first.click(); g.wait_for_timeout(4000)
+            print("DATA", a, b, ok, ok2, c.evaluate_all("x=>x.map(e=>e.value)"), g.locator("main .ant-pagination-total-text").all_inner_texts())
+            for pag in range(5):
+                for l in g.locator("main tbody tr:visible").all_inner_texts():
+                    m = re.search(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d).*?(Active|Inactive)\s+(.*)", l, re.S)
+                    if m: print("LOGS", *m.groups())
+                n = g.locator("main .ant-pagination-next:visible")
+                if not n.count() or n.first.get_attribute("aria-disabled") == "true": break
+                n.first.click(); g.wait_for_timeout(2000)
+        except Exception as e:
+            print("DATA eroare", a, type(e).__name__); g.keyboard.press("Escape")
