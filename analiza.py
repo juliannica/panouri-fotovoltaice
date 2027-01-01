@@ -35,21 +35,14 @@ with sync_playwright() as p:
         rows = x if isinstance(x, list) else x.get("Data") or x.get("data") or x if isinstance(x, dict) else x
         return ascunde(json.dumps(rows)[:700])
     import datetime as dt
-    for z in ["2027-01-01", "2026-12-29", "2026-12-21", "2026-12-13", "2026-12-09", "2026-12-08", "2026-12-05"]:
+    for z in ["2027-01-01"]:
         R.clear(); n = g.locator("main .ant-picker:visible input").count()
         for k in range(n):
             c = g.locator("main .ant-picker:visible input").nth(k); c.click(); c.fill(z); c.press("Enter"); g.wait_for_timeout(500)
         g.locator("main button:visible").filter(has_text="Ok").first.click(); g.wait_for_timeout(4000)
         print("DATA", z, n, g.locator("main .ant-picker:visible input").evaluate_all("x=>x.map(e=>e.value)"), "raspunsuri", len(R))
         for st, n, x in R:
-            print("RASP", z, st, n, sumar(x))
-            L = x.get("Data") if isinstance(x, dict) else x
-            if isinstance(L, list) and L and isinstance(L[0], dict):
-                o = {}
-                for v in L:
-                    t = next((str(v[k]) for k in v if re.search("time", k, re.I)), "")
-                    h = (re.search(r"(\d\d):\d\d", t) or [0, "?"])[1]
-                    for k, w in v.items():
-                        try: o.setdefault(k, {}).setdefault(h, []).append(float(w))
-                        except (ValueError, TypeError): pass
-                print("SERII", z, len(L), json.dumps({k: {h: [round(sum(a) / len(a), 1), max(a)] for h, a in c.items() if max(a) > 0} for k, c in o.items()})[:3000])
+            L = x
+            while isinstance(L, dict): L = next((v for v in L.values() if isinstance(v, (list, dict)) and v), [])
+            for v in L:
+                if "07:00" <= v["inTime"] <= "17:00": print("RASP", v["inTime"][:5], *[v[f"mppt{m}{c}dc"] for m in (1, 2) for c in "VIP"])
