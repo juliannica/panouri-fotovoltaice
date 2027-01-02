@@ -34,26 +34,16 @@ with sync_playwright() as p:
     def sumar(x):
         rows = x if isinstance(x, list) else x.get("Data") or x.get("data") or x if isinstance(x, dict) else x
         return ascunde(json.dumps(rows)[:700])
-    g.get_by_role("tab", name="Logs").click(); g.wait_for_timeout(4000)
-    c = g.locator("main .ant-picker:visible input")
-    print("DATA inputuri", c.evaluate_all("x=>x.map(e=>e.placeholder+'='+e.value+' ro='+e.readOnly)"))
-    def alege(z):
-        for _ in range(4):
-            t = g.locator(f".ant-picker-dropdown:visible td[title='{z}'].ant-picker-cell-in-view")
-            if t.count(): t.first.click(); g.wait_for_timeout(500); return True
-            g.locator(".ant-picker-dropdown:visible .ant-picker-header-prev-btn").first.click(); g.wait_for_timeout(400)
-        return False
-    for a, b in (("2026-12-20", "2026-12-26"), ("2026-12-13", "2026-12-19"), ("2026-12-06", "2026-12-12"), ("2026-12-01", "2026-12-05")):
-        try:
-            c.nth(0).click(); g.wait_for_timeout(800); ok = alege(a); ok2 = alege(b)
-            g.locator("main button:visible").filter(has_text="Search").first.click(); g.wait_for_timeout(4000)
-            print("DATA", a, b, ok, ok2, c.evaluate_all("x=>x.map(e=>e.value)"), g.locator("main .ant-pagination-total-text").all_inner_texts())
-            for pag in range(5):
-                for l in g.locator("main tbody tr:visible").all_inner_texts():
-                    m = re.search(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d).*?(Active|Inactive)\s+(.*)", l, re.S)
-                    if m: print("LOGS", *m.groups())
-                n = g.locator("main .ant-pagination-next:visible")
-                if not n.count() or n.first.get_attribute("aria-disabled") == "true": break
-                n.first.click(); g.wait_for_timeout(2000)
-        except Exception as e:
-            print("DATA eroare", a, type(e).__name__); g.keyboard.press("Escape")
+    print("LOGS butoane", [ascunde(x) for x in g.locator("main button:visible").all_inner_texts()])
+    def randuri(x):
+        L = x
+        while isinstance(L, dict): L = next((v for v in L.values() if isinstance(v, (list, dict)) and v), [])
+        return L or []
+    for z in ["2026-12-29", "2027-01-01", "2026-12-30", "2026-12-21", "2026-12-20", "2026-12-15", "2026-12-14", "2026-12-13", "2026-12-09", "2026-12-08"]:
+        R.clear(); c = g.locator("main .ant-picker:visible input").first
+        c.click(); c.fill(z); c.press("Enter"); g.wait_for_timeout(500)
+        g.locator("main button:visible").filter(has_text="Ok").first.click(); g.wait_for_timeout(5000)
+        print("DATA", z, c.input_value(), [r[0] for r in R], [len(randuri(r[2])) for r in R])
+        for st, n, x in R:
+            for v in randuri(x):
+                if "07:00" <= v["inTime"] <= "17:00": print("RASP", z, v["inTime"][:5], *[v[f"mppt{m}{c}dc"] for m in (1, 2) for c in "VIP"])
