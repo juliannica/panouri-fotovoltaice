@@ -39,7 +39,7 @@ with sync_playwright() as p:
         L = x
         while isinstance(L, dict): L = next((v for v in L.values() if isinstance(v, (list, dict)) and v), [])
         return L or []
-    for z in ["2026-12-29", "2027-01-01", "2026-12-30", "2026-12-21", "2026-12-20", "2026-12-15", "2026-12-14", "2026-12-13", "2026-12-09", "2026-12-08"]:
+    for z in ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-23", "2026-12-31"]:
         R.clear(); c = g.locator("main .ant-picker:visible input").first
         c.click(); c.fill(z); c.press("Enter"); g.wait_for_timeout(500)
         g.locator("main button:visible").filter(has_text="Ok").first.click(); g.wait_for_timeout(5000)
