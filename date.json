@@ -1,6 +1,6 @@
 {
- "citit_la": "2027-01-02 06:32",
- "soc": 21,
+ "citit_la": "2027-01-02 07:14",
+ "soc": 16,
  "capacitate_ah": 280,
  "luni": {
   "2026-12": {
@@ -15,12 +15,12 @@
   },
   "2027-01": {
    "productie": 5,
-   "consum": 3,
+   "consum": 4,
    "export": 0,
    "din_retea": 1,
-   "din_productie_proprie": 2,
+   "din_productie_proprie": 3,
    "incarcat": 4,
-   "descarcat": 2
+   "descarcat": 3
   }
  },
  "zile": {
@@ -403,15 +403,15 @@
   },
   "2027-01-02": {
    "productie": 0,
-   "consum": 0,
+   "consum": 1,
    "export": 0,
    "din_retea": 0,
    "incarcat": 0,
-   "descarcat": 0,
-   "soc_min": 21,
+   "descarcat": 1,
+   "soc_min": 16,
    "soc_max": 30,
-   "soc_final": 21,
-   "ultima_citire": "06:32",
+   "soc_final": 16,
+   "ultima_citire": "07:12",
    "ore_soare": 5.2
   }
  }
